@@ -11,8 +11,8 @@ Lightweight, pure-Python CLI tool that compiles your accepted LeetCode solutions
 ## Setup (Windows, Linux, macOS)
 
 ```bash
-git clone <your-repo-url>
-cd leetcode-revision-pdf
+git clone https://github.com/SarveshwarNS/Leetcode-submission-pdf-generator.git
+cd Leetcode-submission-pdf-generator
 python -m venv .venv
 ```
 
