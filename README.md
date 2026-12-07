@@ -3,7 +3,7 @@
 Lightweight, pure-Python CLI tool that compiles your accepted LeetCode solutions and problem descriptions into a clean, syntax-highlighted revision PDF.
 
 ## Features
-- **Incremental Sync & Reset:** Tracks already-exported problems in `exported_state.json` so subsequent runs process only newly solved problems (and `export_leetcode.js` provides `SKIP_SLUGS` to skip fetching already-exported slugs). Use `--reset` to rebuild a difficulty PDF from scratch.
+- **Incremental Sync & Reset:** Tracks already-exported problems in `exported_state.json` so subsequent runs process only newly solved problems and automatically update `SKIP_SLUGS` in `export_leetcode.js`. Use `--copy-script` to copy the updated script straight to your clipboard, or `--reset` to rebuild a difficulty PDF from scratch.
 - **Difficulty Filtering & Tags:** Filter with `--difficulty <all|easy|medium|hard>`. Specific difficulties export to `leetcode_revision_<difficulty>.pdf` (e.g., `leetcode_revision_easy.pdf`), while `all` writes to `leetcode_revision.pdf`. Displays problem topic tags next to the difficulty badge when available.
 - **Syntax-Highlighted PDFs & Navigation:** Strips HTML cleanly with BeautifulSoup, highlights code with Pygments + `fpdf2`, keeps short solutions together across page breaks, and adds PDF sidebar outline bookmarks for every problem.
 - **Batch Mode:** Pass `--output-mode batch` to write dated snapshots (`revision_YYYYMMDD.pdf`).
@@ -44,3 +44,4 @@ Activate the virtual environment and install dependencies:
    - `--difficulty {all,easy,medium,hard}` (default: `all`)
    - `--output-mode {append,batch}` (default: `append`)
    - `--reset` (clear state for the selected difficulty and rebuild its PDF from scratch)
+   - `--copy-script` (sync `SKIP_SLUGS` and copy `export_leetcode.js` to clipboard)
