@@ -284,7 +284,7 @@ def _render_problem(pdf: _RevisionPDF, problem: ProblemExport) -> None:
         new_y="NEXT",
     )
 
-    # Difficulty + metadata line
+    # Difficulty + topic tags + metadata line
     diff_lower = problem.difficulty.lower()
     diff_rgb = _DIFFICULTY_COLORS.get(diff_lower, (90, 96, 105))
     pdf.set_font(pdf.body_family, "B", 10)
@@ -298,15 +298,36 @@ def _render_problem(pdf: _RevisionPDF, problem: ProblemExport) -> None:
         meta_parts.append(f"Runtime: {problem.runtime}")
     if problem.memory:
         meta_parts.append(f"Memory: {problem.memory}")
-    pdf.set_font(pdf.body_family, "", 9)
-    pdf.set_text_color(95, 105, 118)
-    pdf.multi_cell(
-        max(usable_width - diff_width, 20.0),
-        6,
-        pdf.safe_text(" | ".join(meta_parts)),
-        new_x="LMARGIN",
-        new_y="NEXT",
-    )
+
+    if problem.topic_tags:
+        pdf.set_font(pdf.body_family, "I", 9)
+        pdf.set_text_color(70, 92, 120)
+        pdf.multi_cell(
+            max(usable_width - diff_width, 20.0),
+            6,
+            pdf.safe_text("Tags: " + ", ".join(problem.topic_tags)),
+            new_x="LMARGIN",
+            new_y="NEXT",
+        )
+        pdf.set_font(pdf.body_family, "", 9)
+        pdf.set_text_color(95, 105, 118)
+        pdf.multi_cell(
+            usable_width,
+            5.5,
+            pdf.safe_text(" | ".join(meta_parts)),
+            new_x="LMARGIN",
+            new_y="NEXT",
+        )
+    else:
+        pdf.set_font(pdf.body_family, "", 9)
+        pdf.set_text_color(95, 105, 118)
+        pdf.multi_cell(
+            max(usable_width - diff_width, 20.0),
+            6,
+            pdf.safe_text(" | ".join(meta_parts)),
+            new_x="LMARGIN",
+            new_y="NEXT",
+        )
 
     pdf.ln(2)
     pdf.set_draw_color(215, 220, 226)
@@ -359,19 +380,38 @@ def _render_problem(pdf: _RevisionPDF, problem: ProblemExport) -> None:
         pdf.set_fill_color(208, 215, 222)
         pdf.rect(pdf.l_margin, y_pos, 0.9, line_height, style="F")
 
-        pdf.set_xy(pdf.l_margin + padding_x, y_pos)
+        # Preserve leading indentation explicitly via X offset so PDF viewers
+        # never collapse leading whitespace tokens.
+        indent_spaces = 0
+        trimmed_segments: List[TokenSegment] = []
+        at_line_start = True
         for seg_text, rgb, bold, italic in line_segments:
             safe_seg = pdf.safe_text(seg_text, mono=True)
-            if not safe_seg:
+            if at_line_start:
+                stripped = safe_seg.lstrip(" ")
+                indent_spaces += len(safe_seg) - len(stripped)
+                if not stripped:
+                    continue
+                at_line_start = False
+                trimmed_segments.append((stripped, rgb, bold, italic))
+            else:
+                trimmed_segments.append((safe_seg, rgb, bold, italic))
+
+        cursor_x = pdf.l_margin + padding_x + (indent_spaces * char_width)
+        pdf.set_xy(cursor_x, y_pos)
+        for seg_text, rgb, bold, italic in trimmed_segments:
+            if not seg_text:
                 continue
             style = ("B" if bold else "") + ("I" if italic else "")
             if not pdf.unicode_mono and style == "BI":
                 style = "B"
             pdf.set_font(pdf.mono_family, style, code_font_size)
             pdf.set_text_color(*rgb)
-            width = pdf.get_string_width(safe_seg)
+            width = pdf.get_string_width(seg_text)
             if width > 0:
-                pdf.cell(width, line_height, text=safe_seg)
+                pdf.set_x(cursor_x)
+                pdf.cell(width, line_height, text=seg_text)
+                cursor_x += width
 
         pdf.ln(line_height)
 
@@ -404,6 +444,22 @@ def _merge_or_write_pdf(new_pdf_bytes: bytes, target_path: Path) -> None:
     os.replace(tmp_path, target_path)
 
 
+def resolve_output_path(
+    output_mode: str = "append",
+    output_path: Optional[Path] = None,
+    difficulty: str = "all",
+) -> Path:
+    """Resolve the target PDF path for the given output mode and difficulty."""
+    if output_path is not None:
+        return output_path
+    if output_mode == "batch":
+        return Path(f"revision_{datetime.now().strftime('%Y%m%d')}.pdf")
+    diff_lower = difficulty.lower().strip()
+    if diff_lower != "all":
+        return Path(f"leetcode_revision_{diff_lower}.pdf")
+    return DEFAULT_APPEND_PDF
+
+
 def build_revision_pdf(
     problems: List[ProblemExport],
     output_mode: str = "append",
@@ -414,15 +470,11 @@ def build_revision_pdf(
     if not problems:
         raise ValueError("Cannot build PDF from an empty problem list.")
 
-    diff_lower = difficulty.lower().strip()
-    if output_path is not None:
-        target = output_path
-    elif output_mode == "batch":
-        target = Path(f"revision_{datetime.now().strftime('%Y%m%d')}.pdf")
-    elif diff_lower != "all":
-        target = Path(f"leetcode_revision_{diff_lower}.pdf")
-    else:
-        target = DEFAULT_APPEND_PDF
+    target = resolve_output_path(
+        output_mode=output_mode,
+        output_path=output_path,
+        difficulty=difficulty,
+    )
 
     new_pdf_bytes = _render_problems_to_bytes(problems)
     _merge_or_write_pdf(new_pdf_bytes, target)

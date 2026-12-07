@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List
@@ -58,6 +58,7 @@ class ProblemExport:
     runtime: str
     memory: str
     submitted_at: str
+    topic_tags: List[str] = field(default_factory=list)
 
 
 def _lang_to_extension(lang: str) -> str:
@@ -149,6 +150,24 @@ def _is_already_exported(
     return False
 
 
+def _parse_topic_tags(entry: Dict[str, Any]) -> List[str]:
+    """Extract normalized topic tag names from topicTags / topic_tags if present."""
+    raw_tags = entry.get("topicTags")
+    if raw_tags is None:
+        raw_tags = entry.get("topic_tags")
+    if not isinstance(raw_tags, list):
+        return []
+    tags: List[str] = []
+    for item in raw_tags:
+        if isinstance(item, str) and item.strip():
+            tags.append(item.strip())
+        elif isinstance(item, dict):
+            name = str(item.get("name") or "").strip()
+            if name:
+                tags.append(name)
+    return tags
+
+
 def load_new_problems(
     raw_exports_dir: Path = RAW_EXPORTS_DIR,
     state_file: Path = STATE_FILE,
@@ -218,6 +237,7 @@ def load_new_problems(
                 runtime=str(entry.get("runtime") or "").strip(),
                 memory=str(entry.get("memory") or "").strip(),
                 submitted_at=str(entry.get("submitted_at") or entry.get("timestamp") or "").strip(),
+                topic_tags=_parse_topic_tags(entry),
             )
         )
 
@@ -244,3 +264,23 @@ def mark_problems_exported(
             "exported_at": timestamp,
         }
     save_state(exported, state_file=state_file)
+
+
+def reset_state(difficulty: str = "all", state_file: Path = STATE_FILE) -> None:
+    """Remove exported state entries for the given difficulty (or all entries)."""
+    target_diff = difficulty.lower().strip()
+    if target_diff == "all":
+        if state_file.exists():
+            save_state({}, state_file=state_file)
+        return
+
+    exported = load_state(state_file)
+    if not exported:
+        return
+    remaining = {
+        key: entry
+        for key, entry in exported.items()
+        if isinstance(entry, dict)
+        and str(entry.get("difficulty") or "").lower().strip() not in {"", target_diff}
+    }
+    save_state(remaining, state_file=state_file)

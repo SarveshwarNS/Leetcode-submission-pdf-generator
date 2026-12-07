@@ -10,8 +10,9 @@ from fetcher import (
     fetch_submissions,
     load_new_problems,
     mark_problems_exported,
+    reset_state,
 )
-from pdf_builder import build_revision_pdf
+from pdf_builder import build_revision_pdf, resolve_output_path
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -32,6 +33,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default="append",
         help="Append to leetcode_revision.pdf or write revision_YYYYMMDD.pdf (default: append).",
     )
+    parser.add_argument(
+        "--reset",
+        action="store_true",
+        help="Reset exported state for the selected difficulty and rebuild its PDF from scratch.",
+    )
     return parser.parse_args(argv)
 
 
@@ -44,6 +50,15 @@ def main(argv: list[str] | None = None) -> int:
     except RuntimeError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
+
+    if args.reset:
+        target_pdf = resolve_output_path(
+            output_mode=args.output_mode,
+            difficulty=args.difficulty,
+        )
+        if target_pdf.exists():
+            target_pdf.unlink()
+        reset_state(difficulty=args.difficulty, state_file=STATE_FILE)
 
     new_problems = load_new_problems(
         raw_exports_dir=RAW_EXPORTS_DIR,

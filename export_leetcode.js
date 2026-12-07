@@ -2,6 +2,10 @@
  * Run this script in your browser DevTools Console while logged in at https://leetcode.com.
  * It exports your latest accepted submission per solved problem into submissions_dump.json.
  */
+// Optional: add already-exported titleSlugs to skip fetching their details/code.
+// Example: const SKIP_SLUGS = new Set(["two-sum", "valid-parentheses"]);
+const SKIP_SLUGS = new Set([]);
+
 (async () => {
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const csrfMatch = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
@@ -51,6 +55,9 @@
         title
         titleSlug
         difficulty
+        topicTags {
+          name
+        }
         content
       }
     }
@@ -80,6 +87,7 @@
 
     for (const sub of list.submissions || []) {
       if (sub.statusDisplay !== "Accepted") continue;
+      if (SKIP_SLUGS.has(sub.titleSlug)) continue;
       if (!latestAcceptedBySlug.has(sub.titleSlug)) {
         latestAcceptedBySlug.set(sub.titleSlug, sub);
       }
@@ -109,6 +117,7 @@
         title: q.title,
         titleSlug: q.titleSlug,
         difficulty: q.difficulty,
+        topicTags: (q.topicTags || []).map((t) => t.name).filter(Boolean),
         content: q.content || "",
         code: d.code || "",
         lang: d.lang?.name || sub.lang || "",
