@@ -1,0 +1,10 @@
+.venv/
+.env
+__pycache__/
+*.pyc
+debug.log
+exported_state.json
+raw_exports/*
+!raw_exports/.gitkeep
+*.pdf
+*.tmp
